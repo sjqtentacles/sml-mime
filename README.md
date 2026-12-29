@@ -94,7 +94,7 @@ make test-poly   # Poly/ML
 make all-tests   # both
 ```
 
-**77 deterministic checks**, green under both compilers.
+**85 deterministic checks**, green under both compilers.
 
 ## Installation
 
@@ -117,7 +117,7 @@ lib/github.com/sjqtentacles/
     multipart.{sig,sml}  RFC 7578 multipart/form-data split/build
     sources.mlb sml-mime.mlb
   sml-http/  sml-uri/    vendored dependencies (committed)
-test/                    Harness suite (77 checks)
+test/                    Harness suite (85 checks)
 ```
 
 ## License

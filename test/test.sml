@@ -159,6 +159,36 @@ struct
       val () = one "padding after delimiters"
                  ("--b \t\r\nH: v\r\n\r\nbody\r\n--b-- \r\n", "body")
 
+      val () = one "preamble with bare LF line ends"
+                 ("pre\n\n--b\r\nH: v\r\n\r\nbody\r\n--b--\r\n", "body")
+      val () = checkBool "no part is lost after a bare LF preamble"
+                 (true, split "pre\n--b\r\nH: v\r\n\r\nx\r\n--b\r\n\r\ny\r\n--b--"
+                        = SOME [ { headers = hv, body = "x" }
+                               , { headers = [], body = "y" } ])
+      val () = rejected "closing delimiter after a bare LF only" "pre\n--b--\n"
+      val () = one "bare LF before the boundary inside a body"
+                 ("--b\r\nH: v\r\n\r\none\n--b\r\ntwo\r\n--b--", "one\n--b\r\ntwo")
+
+      val () = section "folded part headers"
+      fun headersOf s =
+        case split ("--b\r\n" ^ s ^ "\r\n\r\nx\r\n--b--") of
+            SOME [{ headers, body = "x" }] => headers
+          | _ => []
+      val folded = headersOf
+        "Content-Disposition: form-data;\r\n name=\"f\";\r\n\tfilename=\"g: h\"\r\nH: v"
+      val () = checkBool "continuation lines are joined"
+                 (true, folded = [ ("Content-Disposition",
+                                    "form-data; name=\"f\";\tfilename=\"g: h\"")
+                                 , ("H", "v") ])
+      val () = checkBool "parameters on continuation lines are found"
+                 (true, List.map (fn p => (Multipart.fieldName p, Multipart.fileName p))
+                          [{ headers = folded, body = "" }]
+                        = [(SOME "f", SOME "g: h")])
+      val () = checkBool "a blank continuation line does not end the headers"
+                 (true, headersOf "H: v\r\n \r\nI: w" = [("H", "v"), ("I", "w")])
+      val () = checkBool "value that starts on the next line"
+                 (true, headersOf "H:\r\n v" = hv)
+
       val () = section "header injection"
       fun invalidType n mt =
         checkBool n (true, (ignore (MediaType.format mt); false)

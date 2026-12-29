@@ -21,7 +21,8 @@ sig
      body: empty boundary, no opening delimiter (so also a body with bare LF
      line ends), no closing delimiter, or a part whose headers are not ended by
      a blank line. Text before the first and after the closing delimiter is
-     ignored. *)
+     ignored, and a text before the first may have bare LF line ends. Folded
+     header lines are joined. *)
   val split : { boundary : string, body : string } -> part list option
 
   (* Build a multipart body from parts and a boundary. Returns the body; the

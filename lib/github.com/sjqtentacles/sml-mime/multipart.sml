@@ -37,7 +37,9 @@ struct
     Substring.string (Substring.dropr Char.isSpace
                         (Substring.dropl Char.isSpace (Substring.full s)))
 
-  (* Parse a part's header block (text before the blank line) into pairs. *)
+  (* Parse a part's header block (text before the blank line) into pairs. A line
+     that starts with a space or tab continues the one before it: the line break
+     between them is dropped (RFC 5322 2.2.3). *)
   fun parseHeaders headerText =
     let
       val lines = String.fields (fn c => c = #"\n") headerText
@@ -45,16 +47,22 @@ struct
         if String.size l > 0 andalso String.sub (l, String.size l - 1) = #"\r"
         then String.substring (l, 0, String.size l - 1)
         else l
+      fun isFold l =
+        String.size l > 0 andalso (String.sub (l, 0) = #" "
+                                   orelse String.sub (l, 0) = #"\t")
+      (* cur: the pieces of the current line, in reverse. *)
+      fun unfold ([], cur, acc) = List.rev (String.concat (List.rev cur) :: acc)
+        | unfold (l :: ls, cur, acc) =
+            if isFold l then unfold (ls, l :: cur, acc)
+            else unfold (ls, [l], String.concat (List.rev cur) :: acc)
       fun parseLine l =
-        let val l = clean l in
-          case CharVector.findi (fn (_, c) => c = #":") l of
-              NONE => NONE
-            | SOME (i, _) =>
-                SOME (trim (String.substring (l, 0, i)),
-                      trim (String.extract (l, i + 1, NONE)))
-        end
+        case CharVector.findi (fn (_, c) => c = #":") l of
+            NONE => NONE
+          | SOME (i, _) =>
+              SOME (trim (String.substring (l, 0, i)),
+                    trim (String.extract (l, i + 1, NONE)))
     in
-      List.mapPartial parseLine lines
+      List.mapPartial parseLine (unfold (List.map clean lines, [], []))
     end
 
   (* Split a raw part into a `part`. The header block may be empty, in which
@@ -116,12 +124,23 @@ struct
                    SOME d => SOME (i, d)
                  | NONE => next (i + 2))
 
-      (* The opening delimiter may also stand at the very start. *)
+      (* The opening delimiter may also stand at the very start, or end a
+         preamble that has bare LF line ends. *)
+      fun openAfter pos =
+        case indexFrom (body, "\n" ^ dashBoundary, pos) of
+            NONE => NONE
+          | SOME i =>
+              (case classify (i + 1 + String.size dashBoundary) of
+                   NONE => openAfter (i + 1)
+                 | SOME Close =>
+                     if i > 0 andalso String.sub (body, i - 1) = #"\r"
+                     then SOME Close else openAfter (i + 1)
+                 | d => d)
       val first =
         case (if at (dashBoundary, 0)
               then classify (String.size dashBoundary) else NONE) of
             SOME d => SOME d
-          | NONE => Option.map #2 (next 0)
+          | NONE => openAfter 0
 
       fun collect (Close, acc) = SOME (List.rev acc)
         | collect (Open start, acc) =
