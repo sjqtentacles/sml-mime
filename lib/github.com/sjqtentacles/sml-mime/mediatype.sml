@@ -5,6 +5,8 @@ struct
   type media_type =
     { typ : string, subtype : string, params : (string * string) list }
 
+  exception Invalid of string
+
   fun lower s = String.map Char.toLower s
 
   fun trim s =
@@ -105,13 +107,22 @@ struct
     else v
 
   fun format ({ typ, subtype, params } : media_type) =
-    typ ^ "/" ^ subtype ^
-    String.concat
-      (List.map (fn (a, v) => "; " ^ a ^ "=" ^ quoteVal v) params)
+    let
+      fun token what s = if isToken s then lower s else raise Invalid what
+      fun value v =
+        if CharVector.exists (fn c => c <> #"\t" andalso Char.isCntrl c) v
+        then raise Invalid "parameter value"
+        else quoteVal v
+    in
+      token "type" typ ^ "/" ^ token "subtype" subtype ^
+      String.concat
+        (List.map (fn (a, v) => "; " ^ token "parameter name" a ^ "=" ^ value v)
+                  params)
+    end
 
   fun param ({ params, ... } : media_type) name =
     let val n = lower name in
-      Option.map #2 (List.find (fn (a, _) => a = n) params)
+      Option.map #2 (List.find (fn (a, _) => lower a = n) params)
     end
 
   fun essence ({ typ, subtype, ... } : media_type) = typ ^ "/" ^ subtype

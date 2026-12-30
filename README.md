@@ -29,8 +29,9 @@ Vendors [`sml-http`](https://github.com/sjqtentacles/sml-http) (which vendors
 ```sml
 (* MediaType *)
 type media_type = { typ : string, subtype : string, params : (string * string) list }
+exception Invalid of string
 val parse   : string -> media_type option
-val format  : media_type -> string
+val format  : media_type -> string   (* Invalid on bad tokens or CR/LF *)
 val param   : media_type -> string -> string option
 val essence : media_type -> string
 
@@ -41,8 +42,10 @@ val default     : string
 
 (* Multipart *)
 type part = { headers : (string * string) list, body : string }
-val split     : { boundary : string, body : string } -> part list option
+exception Invalid of string
+val split     : { boundary : string, body : string } -> part list option   (* NONE if malformed *)
 val build     : { boundary : string, parts : part list } -> string
+                (* Invalid on a bad boundary, header injection, or a body holding the delimiter *)
 val fieldName : part -> string option
 val fileName  : part -> string option
 ```
@@ -91,7 +94,7 @@ make test-poly   # Poly/ML
 make all-tests   # both
 ```
 
-**30 deterministic checks**, green under both compilers.
+**85 deterministic checks**, green under both compilers.
 
 ## Installation
 
@@ -114,7 +117,7 @@ lib/github.com/sjqtentacles/
     multipart.{sig,sml}  RFC 7578 multipart/form-data split/build
     sources.mlb sml-mime.mlb
   sml-http/  sml-uri/    vendored dependencies (committed)
-test/                    Harness suite (30 checks)
+test/                    Harness suite (85 checks)
 ```
 
 ## License
